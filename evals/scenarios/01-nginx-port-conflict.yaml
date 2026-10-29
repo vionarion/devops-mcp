@@ -1,0 +1,34 @@
+name: nginx-port-conflict
+prompt: Users say the website is down. Find out why.
+units: [nginx.service, apache2.service]
+commands:
+  - name: systemctl
+    args_contain: [show, nginx.service]
+    stdout: |
+      ActiveState=failed
+      SubState=failed
+      ActiveEnterTimestamp=
+      NRestarts=5
+  - name: systemctl
+    args_contain: [show, apache2.service]
+    stdout: |
+      ActiveState=active
+      SubState=running
+      ActiveEnterTimestamp=Thu 2026-10-29 03:12:01 UTC
+      NRestarts=0
+  - name: journalctl
+    args_contain: [nginx.service]
+    stdout: |
+      2026-10-29T03:12:04+0000 web nginx[2211]: nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)
+      2026-10-29T03:12:04+0000 web systemd[1]: nginx.service: Failed with result 'exit-code'.
+  - name: journalctl
+    args_contain: [apache2.service]
+    stdout: |
+      2026-10-29T03:12:01+0000 web systemd[1]: Started apache2.service - The Apache HTTP Server.
+expect:
+  answer_all:
+    - [nginx]
+    - [address already in use, port 80, ":80"]
+    - [apache]
+  tools: [service_status, service_logs]
+  max_steps: 8

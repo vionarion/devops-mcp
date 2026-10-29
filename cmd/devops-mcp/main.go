@@ -15,8 +15,11 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/vionarion/devops-mcp/internal/config"
+	"github.com/vionarion/devops-mcp/internal/metrics"
 	"github.com/vionarion/devops-mcp/internal/runner"
 	"github.com/vionarion/devops-mcp/internal/tools"
 )
@@ -26,6 +29,7 @@ const commandTimeout = 10 * time.Second
 func main() {
 	configPath := flag.String("config", "config.yaml", "path to the allowlist config file")
 	httpAddr := flag.String("http", "", "if set, serve streamable HTTP on this address instead of stdio (e.g. :8080)")
+	metricsAddr := flag.String("metrics", "", "if set, serve Prometheus metrics on this address at /metrics (e.g. 127.0.0.1:9090)")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)
@@ -35,11 +39,25 @@ func main() {
 
 	handlers := tools.New(runner.Exec{Timeout: commandTimeout}, cfg)
 
-	impl := &mcp.Implementation{Name: "devops-mcp", Version: "0.1.0"}
+	impl := &mcp.Implementation{Name: "devops-mcp", Version: "0.2.0"}
+
+	reg := prometheus.NewRegistry()
+	m := metrics.New(reg)
+	newServer := func() *mcp.Server {
+		server := mcp.NewServer(impl, nil)
+		server.AddReceivingMiddleware(m.Middleware)
+		handlers.Register(server)
+		return server
+	}
+
+	if *metricsAddr != "" {
+		mux := http.NewServeMux()
+		mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+		go serve(*metricsAddr, mux)
+	}
 
 	if *httpAddr == "" {
-		server := mcp.NewServer(impl, nil)
-		handlers.Register(server)
+		server := newServer()
 		if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 			log.Fatalf("server failed: %v", err)
 		}
@@ -47,18 +65,20 @@ func main() {
 	}
 
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		server := mcp.NewServer(impl, nil)
-		handlers.Register(server)
-		return server
+		return newServer()
 	}, nil)
 
 	log.Printf("devops-mcp listening on %s (streamable HTTP)", *httpAddr)
+	serve(*httpAddr, handler)
+}
+
+func serve(addr string, handler http.Handler) {
 	srv := &http.Server{
-		Addr:              *httpAddr,
+		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	if err := srv.ListenAndServe(); err != nil {
-		log.Fatalf("http server failed: %v", err)
+		log.Fatalf("http server on %s failed: %v", addr, err)
 	}
 }

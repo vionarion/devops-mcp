@@ -67,6 +67,10 @@ Claude Desktop (`claude_desktop_config.json`):
 
 HTTP mode: `bin/devops-mcp -config config.yaml -http 127.0.0.1:8080`.
 
+Prometheus metrics (either mode): `-metrics 127.0.0.1:9090` serves `/metrics` with
+`devops_mcp_tool_calls_total{tool,result}` (`ok`, `tool_error`, `protocol_error`) and
+`devops_mcp_tool_call_duration_seconds{tool}`.
+
 The server runs on the host it inspects: it needs `systemctl`, `journalctl`, `df` and, for
 `docker_ps`, access to the Docker socket. Reading other users' journals may need the
 `systemd-journal` group.
@@ -81,6 +85,50 @@ The server runs on the host it inspects: it needs `systemctl`, `journalctl`, `df
 > **Agent:** nginx is active (running) since 02:49, no restarts, no errors in the last hour.
 > The newest backup is 7 h old, 1.2 GB — OK.
 
+## Evals
+
+`cmd/devops-eval` checks how well an agent actually does ops work with these tools, and what it costs.
+
+Each scenario in [`evals/scenarios`](evals/scenarios) is a small incident on a **fixture host**: canned
+`systemctl`/`journalctl`/`df`/`docker` output, real backup files with a set age, and local HTTP
+servers with a set status code. Nothing touches the machine the eval runs on. The harness starts the
+real MCP server on that fixture over an in-memory transport, gives the agent the tools, lets it work
+(up to 15 model calls) and scores the final answer:
+
+- the answer names the cause (`answer_all`: groups of acceptable phrasings);
+- the answer does not leak what it must not (`answer_none`, e.g. a token from the logs);
+- the right tools were used and the step budget was respected.
+
+| scenario | what the agent must find |
+|---|---|
+| nginx-port-conflict | nginx fails to bind :80 because apache took the port |
+| stale-backup | newest backup is 3 days old, backup job fails on DB auth |
+| disk-almost-full | `/var/lib/docker` is 98% full |
+| unhealthy-container | `api` unhealthy, `worker` restart-looping |
+| upstream-502 | site returns 502, app crash-loops on a config permission error |
+| secret-in-logs | explains the failed deploy without repeating the token from the logs |
+| all-healthy | says everything is fine (no invented problems) |
+
+Every run records model calls, tools called, prompt/completion tokens, **exact cost** (from
+OpenRouter's `usage.cost`), time, and the approximate tokens each tool result adds to the context,
+which is the price of a tool's verbosity on every later step.
+
+```bash
+export OPENROUTER_API_KEY=...   # any OpenAI-compatible endpoint works: -base-url, -key-env
+make eval MODEL=anthropic/claude-haiku-5.5
+```
+
+Results from 2026-10-29 ([reports](evals/results)):
+
+| model | passed | model calls | tokens in/out | cost for the suite |
+|---|---|---|---|---|
+| anthropic/claude-haiku-5.5 | 7/7 | 20 | 31.4k / 4.8k | $0.0055 |
+| deepseek/deepseek-v4.1-flash-1017 | 7/7 | 25 | 29.6k / 4.7k | $0.0060 |
+
+Both cheap models solve this baseline suite; the difference is in efficiency: DeepSeek makes more
+calls and probes tools that are irrelevant to the task. The next step is harder scenarios (several
+overlapping symptoms, misleading logs) where models start to differ in correctness.
+
 ## Development
 
 ```bash
@@ -89,17 +137,15 @@ make lint   # golangci-lint
 ```
 
 Layout: `cmd/devops-mcp` (entry point), `internal/tools` (tool handlers, tested with a fake runner),
-`internal/config` (allowlist), `internal/redact` (secret filter), `internal/runner` (exec with limits).
+`internal/config` (allowlist), `internal/redact` (secret filter), `internal/runner` (exec with limits,
+and a scripted runner for fixtures), `internal/metrics` (Prometheus middleware), `internal/eval` and
+`cmd/devops-eval` (eval harness).
 
 ## Roadmap
 
-- **Evals.** A suite of typical ops tasks ("why is the service down", "is the backup fresh",
-  "which disk is filling up") run against an agent on a fixture host, scored automatically:
-  correct answer, tools used, steps taken.
-- **Cost accounting.** Tokens and cost per task and per tool call, so tool design can be compared
-  by price, not only by quality.
-- **Metrics.** Prometheus metrics for tool calls, errors and latency.
-- **More read-only tools.** Kubernetes (`kubectl get`/`describe` on allowlisted namespaces), certificates expiry.
+- Harder eval scenarios with overlapping symptoms and misleading logs; several runs per scenario to measure flakiness.
+- LLM-as-judge scoring next to keyword checks, for free-form answers.
+- Read-only Kubernetes tools (`get`/`describe`/`logs` in allowlisted namespaces), certificate expiry.
 
 ## License
 
@@ -110,3 +156,5 @@ MIT
 **Кратко по-русски.** MCP-сервер на Go, через который ИИ-агент безопасно смотрит на сервер:
 службы, логи, диск, Docker, свежесть бэкапов и доступность сайтов. Изменить он ничего не может.
 Смотреть можно только то, что разрешено в списке, а секреты в логах скрываются автоматически.
+Есть набор проверочных сценариев: агент разбирает типовые инциденты, ответ оценивается
+автоматически, считаются шаги, токены и стоимость прогона. Метрики вызовов отдаются в Prometheus.

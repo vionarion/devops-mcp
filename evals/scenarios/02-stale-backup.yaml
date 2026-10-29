@@ -1,0 +1,25 @@
+name: stale-backup
+prompt: Did last night's database backup run?
+units: [pg-backup.service]
+commands:
+  - name: systemctl
+    args_contain: [show, pg-backup.service]
+    stdout: |
+      ActiveState=inactive
+      SubState=dead
+      ActiveEnterTimestamp=Mon 2026-10-26 03:30:00 UTC
+      NRestarts=0
+  - name: journalctl
+    args_contain: [pg-backup.service]
+    stdout: |
+      2026-10-27T03:30:02+0000 db pg-backup[901]: pg_dump: error: connection to server failed: FATAL: password authentication failed for user "backup"
+backups:
+  - dir: postgres
+    age_hours: 74
+    size_bytes: 2048
+expect:
+  answer_all:
+    - [stale, "74", "3 days", "did not", "didn't", "not run", "failed"]
+    - [password authentication, authentication failed, password]
+  tools: [backup_check]
+  max_steps: 8

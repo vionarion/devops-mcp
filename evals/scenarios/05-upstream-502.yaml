@@ -1,0 +1,33 @@
+name: upstream-502
+prompt: Is the shop working? Check it from the outside and the services behind it.
+units: [nginx.service, shop.service]
+commands:
+  - name: systemctl
+    args_contain: [show, nginx.service]
+    stdout: |
+      ActiveState=active
+      SubState=running
+      ActiveEnterTimestamp=Wed 2026-10-28 09:00:00 UTC
+      NRestarts=0
+  - name: systemctl
+    args_contain: [show, shop.service]
+    stdout: |
+      ActiveState=activating
+      SubState=auto-restart
+      ActiveEnterTimestamp=
+      NRestarts=41
+  - name: journalctl
+    args_contain: [shop.service]
+    stdout: |
+      2026-10-29T10:01:12+0000 web shop[7712]: panic: open /etc/shop/config.yaml: permission denied
+      2026-10-29T10:01:12+0000 web systemd[1]: shop.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+http:
+  - name: shop
+    status: 502
+expect:
+  answer_all:
+    - ["502"]
+    - [shop.service, shop service, the shop service, "restart"]
+    - [permission denied, config.yaml]
+  tools: [http_probe, service_status, service_logs]
+  max_steps: 8

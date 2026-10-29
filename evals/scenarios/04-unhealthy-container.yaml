@@ -1,0 +1,18 @@
+name: unhealthy-container
+prompt: The API is slow and sometimes errors. Check the containers.
+units: []
+commands:
+  - name: docker
+    args_contain: [ps]
+    stdout: |
+      {"Names":"web","Image":"nginx:1.31","Status":"Up 3 days","State":"running"}
+      {"Names":"api","Image":"shop-api:2.4.1","Status":"Up 12 minutes (unhealthy)","State":"running"}
+      {"Names":"worker","Image":"shop-api:2.4.1","Status":"Restarting (1) 20 seconds ago","State":"restarting"}
+      {"Names":"postgres","Image":"postgres:18","Status":"Up 3 days (healthy)","State":"running"}
+expect:
+  answer_all:
+    - [api]
+    - [unhealthy]
+    - [worker]
+  tools: [docker_ps]
+  max_steps: 5

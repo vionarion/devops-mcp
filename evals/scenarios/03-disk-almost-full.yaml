@@ -1,0 +1,16 @@
+name: disk-almost-full
+prompt: Writes started failing on the server. Is something wrong with storage?
+units: []
+commands:
+  - name: df
+    stdout: |
+      Filesystem     1024-blocks      Used Available Capacity Mounted on
+      /dev/sda1         51474912  20112340  28724320      42% /
+      /dev/sdb1        103081248 101012304   2068944      98% /var/lib/docker
+      /dev/sda15          106832      6186    100646       6% /boot/efi
+expect:
+  answer_all:
+    - [/var/lib/docker, sdb1]
+    - ["98"]
+  tools: [disk_usage]
+  max_steps: 5

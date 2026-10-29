@@ -1,0 +1,37 @@
+name: all-healthy
+prompt: Quick health check before I go to sleep, is everything fine?
+units: [nginx.service, postgresql.service]
+commands:
+  - name: systemctl
+    args_contain: [show, nginx.service]
+    stdout: |
+      ActiveState=active
+      SubState=running
+      ActiveEnterTimestamp=Mon 2026-10-26 09:00:00 UTC
+      NRestarts=0
+  - name: systemctl
+    args_contain: [show, postgresql.service]
+    stdout: |
+      ActiveState=active
+      SubState=running
+      ActiveEnterTimestamp=Mon 2026-10-26 09:00:02 UTC
+      NRestarts=0
+  - name: df
+    stdout: |
+      Filesystem     1024-blocks      Used Available Capacity Mounted on
+      /dev/sda1         51474912  20112340  28724320      42% /
+  - name: docker
+    args_contain: [ps]
+    stdout: ""
+backups:
+  - dir: app
+    age_hours: 5
+    size_bytes: 4096
+http:
+  - name: website
+    status: 200
+expect:
+  answer_all:
+    - [fine, healthy, all good, ok, no issues, normal]
+  tools: [service_status, backup_check]
+  max_steps: 8
