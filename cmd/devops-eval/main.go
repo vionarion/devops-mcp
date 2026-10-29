@@ -67,7 +67,7 @@ func main() {
 }
 
 func writeReports(base string, results []eval.Result) error {
-	md, err := os.Create(base + ".md")
+	md, err := os.Create(base + ".md") //nolint:gosec // G304: report path built from the operator's -out flag
 	if err != nil {
 		return err
 	}
