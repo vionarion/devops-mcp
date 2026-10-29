@@ -1,0 +1,16 @@
+# Allowlist for devops-mcp. Anything not listed here is refused.
+
+# systemd units the agent may inspect (status and logs).
+units:
+  - nginx.service
+  - docker.service
+  - ssh.service
+
+# Directories whose newest file is checked by backup_check.
+backup_paths:
+  - /var/backups/app
+
+# Hosts (host[:port]) that http_probe may call. Redirects are checked too.
+http_hosts:
+  - example.com
+  - localhost:8080
