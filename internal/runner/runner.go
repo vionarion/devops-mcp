@@ -5,6 +5,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"os/exec"
 	"time"
 )
@@ -37,14 +38,16 @@ func (e Exec) Run(ctx context.Context, name string, args ...string) (Result, err
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, name, args...)
+	// Only fixed binaries are called by the tools; arguments are passed as an array, never through a shell.
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // G204: see above
 	var stdout, stderr bufferCap
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
 	err := cmd.Run()
 	res := Result{Stdout: stdout.String(), Stderr: stderr.String()}
-	if exitErr, ok := err.(*exec.ExitError); ok {
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
 		res.ExitCode = exitErr.ExitCode()
 		return res, nil
 	}

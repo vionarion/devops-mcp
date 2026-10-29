@@ -19,7 +19,7 @@ type Config struct {
 
 // Load reads and parses a YAML config file from path.
 func Load(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // G304: path comes from the operator's -config flag
 	if err != nil {
 		return nil, fmt.Errorf("reading config %s: %w", path, err)
 	}

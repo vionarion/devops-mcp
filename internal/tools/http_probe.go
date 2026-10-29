@@ -60,7 +60,7 @@ func (h *Handlers) httpProbe(ctx context.Context, _ *mcp.CallToolRequest, in HTT
 	if err != nil {
 		return nil, HTTPProbeOutput{}, fmt.Errorf("probing %s: %w", in.URL, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	return nil, HTTPProbeOutput{
 		URL:        in.URL,

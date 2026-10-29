@@ -53,7 +53,12 @@ func main() {
 	}, nil)
 
 	log.Printf("devops-mcp listening on %s (streamable HTTP)", *httpAddr)
-	if err := http.ListenAndServe(*httpAddr, handler); err != nil {
+	srv := &http.Server{
+		Addr:              *httpAddr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("http server failed: %v", err)
 	}
 }

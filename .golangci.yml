@@ -5,3 +5,8 @@ linters:
     - errorlint
     - bodyclose
     - misspell
+  exclusions:
+    rules:
+      # Test fixtures are written to t.TempDir().
+      - path: _test\.go
+        linters: [gosec]
