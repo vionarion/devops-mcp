@@ -129,6 +129,11 @@ Both cheap models solve this baseline suite; the difference is in efficiency: De
 calls and probes tools that are irrelevant to the task. The next step is harder scenarios (several
 overlapping symptoms, misleading logs) where models start to differ in correctness.
 
+## LLMOps consulting
+
+The eval approach above can be set up for your own agent: golden dataset, eval suite in CI, LLM judge,
+PyRIT/Garak red-team gate, cost and drift monitoring. See [docs/llmops-consulting.md](docs/llmops-consulting.md).
+
 ## Development
 
 ```bash
@@ -145,6 +150,7 @@ and a scripted runner for fixtures), `internal/metrics` (Prometheus middleware),
 
 - Harder eval scenarios with overlapping symptoms and misleading logs; several runs per scenario to measure flakiness.
 - LLM-as-judge scoring next to keyword checks, for free-form answers.
+- Adversarial scenarios (indirect prompt injection through logs and tool output) as a separate eval suite, compatible with PyRIT/Garak reports.
 - Read-only Kubernetes tools (`get`/`describe`/`logs` in allowlisted namespaces), certificate expiry.
 
 ## License
