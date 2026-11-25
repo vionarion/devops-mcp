@@ -16,7 +16,7 @@ Config (`config.yaml` on kai2) only allowlists the demo-stack services:
 units:
   - docker.service
 backup_paths:
-  - /home/claude/demo-stack/.secrets
+  - /home/demo/demo-stack/.secrets
 http_hosts:
   - localhost:8080
   - localhost:9090
@@ -33,7 +33,7 @@ Live tool calls against the running demo-stack (2026-11-25):
 
 - `http_probe` on `http://localhost:8080/healthz` → `status_code: 200`, `latency_ms: 4`.
 - `docker_ps` → all 6 demo-stack containers reported `running`/`healthy`, correctly listed
-  alongside the pre-existing `digest-check-pg` container without touching it.
+  alongside an unrelated pre-existing container on the same host without touching it.
 - `disk_usage` → root filesystem at 9% used, no warnings.
 
 All three ran as real MCP `tools/call` requests over the streamable-HTTP transport, not

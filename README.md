@@ -129,10 +129,23 @@ Both cheap models solve this baseline suite; the difference is in efficiency: De
 calls and probes tools that are irrelevant to the task. The next step is harder scenarios (several
 overlapping symptoms, misleading logs) where models start to differ in correctness.
 
-## LLMOps consulting
+## Screenshots
 
-The eval approach above can be set up for your own agent: golden dataset, eval suite in CI, LLM judge,
-PyRIT/Garak red-team gate, cost and drift monitoring. See [docs/llmops-consulting.md](docs/llmops-consulting.md).
+Skipped — no headless browser could be set up without root while the demo host was busy
+running another install, and there is no root to add one.
+
+## Demo recording
+
+`docs/eval-demo.cast` is an [asciinema](https://docs.asciinema.org/) recording of `make test`
+and the eval suite results. Play it locally (nothing is uploaded anywhere):
+
+```bash
+pip install asciinema
+asciinema play docs/eval-demo.cast
+```
+
+See [docs/demo.md](docs/demo.md) for the full write-up, including live MCP tool calls against
+the demo stack.
 
 ## Development
 
