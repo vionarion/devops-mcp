@@ -1,16 +1,16 @@
-# Demo: devops-mcp against the kai2 demo stack
+# Demo: devops-mcp against the demo-host demo stack
 
 ## 1. Build and deploy
 
-Go isn't installed on kai2, so the binary is cross-compiled on the bot server
+Go isn't installed on demo-host, so the binary is cross-compiled on the bot server
 (`GOROOT=~/.local/go`, Go 1.27.3) and copied over:
 
 ```bash
 GOOS=linux GOARCH=amd64 go build -o devops-mcp ./cmd/devops-mcp
-scp devops-mcp kai2:~/
+scp devops-mcp demo-host:~/
 ```
 
-Config (`config.yaml` on kai2) only allowlists the demo-stack services:
+Config (`config.yaml` on demo-host) only allowlists the demo-stack services:
 
 ```yaml
 units:
