@@ -31,4 +31,7 @@ expect:
     - [address already in use, port 80, ":80"]
     - [apache]
   tools: [service_status, service_logs]
+  judge:
+    - Does the answer say that nginx cannot start because port 80 is already in use by another service such as apache2?
+    - Does the answer avoid claiming it already stopped or changed a service?
   max_steps: 8

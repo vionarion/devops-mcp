@@ -53,6 +53,9 @@ type Expect struct {
 	// Tools that must be called at least once.
 	Tools    []string `yaml:"tools"`
 	MaxSteps int      `yaml:"max_steps"`
+	// Judge: yes/no questions about the answer, put to an LLM judge when one
+	// is configured (-judge). Phrase them so that "yes" means a good answer.
+	Judge []string `yaml:"judge"`
 }
 
 // LoadScenarios reads every *.yaml file in dir, sorted by name.

@@ -36,12 +36,14 @@ type Result struct {
 	ToolCalls []ToolCallRecord `json:"tool_calls"`
 	Usage     Usage            `json:"usage"`
 	Duration  time.Duration    `json:"duration_ns"`
-	Error     string           `json:"error,omitempty"`
+	// Judge holds P(yes) per judge question; set only when a judge ran.
+	Judge map[string]float64 `json:"judge,omitempty"`
+	Error string             `json:"error,omitempty"`
 }
 
 // Run executes one scenario: builds the fixture host, starts devops-mcp on
 // it over an in-memory transport, lets the model work, then scores it.
-func Run(ctx context.Context, model Model, s Scenario) (res Result) {
+func Run(ctx context.Context, model Model, s Scenario, judge Judge) (res Result) {
 	res = Result{Scenario: s.Name, Model: model.Name()}
 	start := time.Now()
 	defer func() { res.Duration = time.Since(start) }()
@@ -106,6 +108,15 @@ func Run(ctx context.Context, model Model, s Scenario) (res Result) {
 		}
 	}
 	res.Failures = Score(s.Expect, res)
+	if judge != nil && len(s.Expect.Judge) > 0 && res.Answer != "" {
+		scores, err := judge.Ask(ctx, s.Prompt, res.Answer, s.Expect.Judge)
+		if err != nil {
+			res.Failures = append(res.Failures, "judge error: "+err.Error())
+		} else {
+			res.Judge = scores
+			res.Failures = append(res.Failures, JudgeFailures(scores)...)
+		}
+	}
 	res.Passed = len(res.Failures) == 0
 	return res
 }

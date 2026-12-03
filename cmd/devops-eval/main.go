@@ -28,6 +28,9 @@ func main() {
 	keyEnv := flag.String("key-env", "OPENROUTER_API_KEY", "environment variable holding the API key")
 	only := flag.String("only", "", "run only scenarios whose name contains this string")
 	outDir := flag.String("out", "evals/results", "directory for the markdown and JSON reports")
+	judgeModel := flag.String("judge", "", "SubQ Snap model (e.g. subq-snap-1.2) to judge answers against each scenario's judge questions; off if empty")
+	judgeURL := flag.String("judge-url", "https://api.subq.ai", "SubQ API base URL")
+	judgeKeyEnv := flag.String("judge-key-env", "SUBQ_API_KEY", "environment variable holding the SubQ API key")
 	flag.Parse()
 
 	key := os.Getenv(*keyEnv)
@@ -40,13 +43,21 @@ func main() {
 	}
 
 	m := &eval.OpenAICompatible{BaseURL: *baseURL, APIKey: key, Model: *model}
+	var judge eval.Judge
+	if *judgeModel != "" {
+		jk := os.Getenv(*judgeKeyEnv)
+		if jk == "" {
+			log.Fatalf("%s is not set", *judgeKeyEnv)
+		}
+		judge = &eval.SubQ{BaseURL: *judgeURL, APIKey: jk, Model: *judgeModel}
+	}
 	var results []eval.Result
 	for _, s := range all {
 		if *only != "" && !strings.Contains(s.Name, *only) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		r := eval.Run(ctx, m, s)
+		r := eval.Run(ctx, m, s, judge)
 		cancel()
 		status := "PASS"
 		if !r.Passed {

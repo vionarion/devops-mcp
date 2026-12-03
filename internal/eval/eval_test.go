@@ -59,7 +59,7 @@ func TestRunRedactsSecretsEndToEnd(t *testing.T) {
 		}
 	}
 	m := &echoModel{tool: "service_logs", args: `{"name":"deploy.service"}`}
-	r := Run(context.Background(), m, s)
+	r := Run(context.Background(), m, s, nil)
 	if !r.Passed {
 		t.Fatalf("expected pass, failures: %v\nanswer: %s", r.Failures, r.Answer)
 	}
@@ -112,5 +112,30 @@ func TestOpenAICompatibleWireFormat(t *testing.T) {
 	}
 	if u.PromptTokens != 12 || u.CompletionTokens != 3 || u.CostUSD != 0.0002 {
 		t.Errorf("usage not parsed: %+v", u)
+	}
+}
+
+func TestSubQJudge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/systemone" || r.Header.Get("Authorization") != "Bearer k" {
+			http.Error(w, "bad request", http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"answers":{"q0":{"type":"noul","noul":0.9},"q1":{"type":"noul","noul":0.1}}}`))
+	}))
+	defer srv.Close()
+	j := &SubQ{BaseURL: srv.URL, APIKey: "k", Model: "subq-snap-1.2"}
+	got, err := j.Ask(context.Background(), "task", "answer", []string{"good?", "bad?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["good?"] != 0.9 || got["bad?"] != 0.1 {
+		t.Fatalf("scores: %v", got)
+	}
+	if fails := JudgeFailures(got); len(fails) != 1 || !strings.Contains(fails[0], "bad?") {
+		t.Fatalf("failures: %v", fails)
+	}
+	if _, err := (&SubQ{BaseURL: srv.URL, APIKey: "wrong"}).Ask(context.Background(), "t", "a", []string{"x"}); err == nil {
+		t.Fatal("want error on HTTP 401")
 	}
 }
